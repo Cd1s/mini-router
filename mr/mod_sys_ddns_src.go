@@ -44,6 +44,7 @@ var (
 		nb, _ := monNeighbours()
 		return nb
 	}
+	ddnsProbe6    = ddnsProbeIPv6
 	ddnsLeaseFile = LeaseFile
 	// ddnsLookupHTTP: a client that dials only network (tcp4 / tcp6), from local when set
 	ddnsLookupHTTP = func(network string, local net.IP) *http.Client {
@@ -321,7 +322,8 @@ func (x *ddnsSrc) byMAC(mac string, v6 bool, prev *ddnsState) (string, string) {
 			}
 		}
 	}
-	if pin := ddnsPinnedPrefixes(x.c, mac); len(pin) > 0 {
+	pin := ddnsPinnedPrefixes(x.c, mac)
+	if len(pin) > 0 {
 		in := func(ip net.IP) bool {
 			return slices.ContainsFunc(pin, func(p *net.IPNet) bool { return p.Contains(ip) })
 		}
@@ -341,14 +343,13 @@ func (x *ddnsSrc) byMAC(mac string, v6 bool, prev *ddnsState) (string, string) {
 			}
 		}
 	}
-	if len(cands) == 0 {
-		return "", mac + " has no global IPv6 address in the neighbour table (yet)"
-	}
 	hw, _ := net.ParseMAC(mac)
-	eui := []byte{hw[0] ^ 2, hw[1], hw[2], 0xff, 0xfe, hw[3], hw[4], hw[5]}
-	for _, ip := range cands {
-		if bytes.Equal(ip[8:], eui) {
-			return ip.String(), ""
+	if len(hw) == 6 {
+		eui := []byte{hw[0] ^ 2, hw[1], hw[2], 0xff, 0xfe, hw[3], hw[4], hw[5]}
+		for _, ip := range cands {
+			if bytes.Equal(ip[8:], eui) {
+				return ip.String(), ""
+			}
 		}
 	}
 	if prev != nil {
@@ -357,6 +358,20 @@ func (x *ddnsSrc) byMAC(mac string, v6 bool, prev *ddnsState) (string, string) {
 				return ip.String(), ""
 			}
 		}
+		// An idle stable address (e.g. RFC 7217) can age out of the neighbour table while the host
+		// originates outbound traffic from a temporary privacy address. Re-probe the previously
+		// published address during sync while its /64 is still on the LAN before switching away.
+		if x.online && prev.Published != "" {
+			if ip := net.ParseIP(prev.Published); ip != nil && ip.To4() == nil && ddnsPublic(ip) &&
+				slices.ContainsFunc(pfx, func(p *net.IPNet) bool { return p.Contains(ip) }) &&
+				(len(pin) == 0 || slices.ContainsFunc(pin, func(p *net.IPNet) bool { return p.Contains(ip) })) &&
+				ddnsProbe6(ip, mac) {
+				return ip.String(), ""
+			}
+		}
+	}
+	if len(cands) == 0 {
+		return "", mac + " has no global IPv6 address in the neighbour table (yet)"
 	}
 	low := cands[0]
 	for _, ip := range cands[1:] {
@@ -365,6 +380,33 @@ func (x *ddnsSrc) byMAC(mac string, v6 bool, prev *ddnsState) (string, string) {
 		}
 	}
 	return low.String(), ""
+}
+
+// ddnsProbeIPv6 checks whether mac still answers NDP for ip on the LAN.
+// Sending a single UDP datagram to the discard port forces the kernel to send a Neighbor
+// Solicitation even if the host firewall drops UDP/ICMP echo; if the host still owns ip, its
+// Neighbor Advertisement refreshes the neighbour table with its MAC.
+func ddnsProbeIPv6(ip net.IP, mac string) bool {
+	if ip == nil || ip.To4() != nil {
+		return false
+	}
+	c, err := net.DialUDP("udp6", nil, &net.UDPAddr{IP: ip, Port: 9})
+	if err != nil {
+		return false
+	}
+	_, _ = c.Write([]byte{0})
+	_ = c.Close()
+	want := ip.String()
+	waits := []time.Duration{20 * time.Millisecond, 80 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond}
+	for _, d := range waits {
+		time.Sleep(d)
+		for _, n := range ddnsNeigh() {
+			if n.MAC == mac && n.Addr.Is6() && !n.Addr.Is4In6() && n.Addr.String() == want {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ddnsPinnedPrefixes: the recorded delegated prefixes of the WAN the first policy route that pins mac

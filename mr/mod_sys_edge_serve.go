@@ -65,6 +65,9 @@ type edgeRoute struct {
 	errs   atomic.Int64
 	denied atomic.Int64
 	logged atomic.Int64 // last upstream error logged (unix): at most one per minute
+	errMu  sync.Mutex
+	lastE  string // most recent upstream error text
+	lastAt int64  // unix time of lastE
 	// basic auth: the hash, and the credentials already verified (sha256 of user + password)
 	salt, hash []byte
 	authMu     sync.Mutex
@@ -182,10 +185,15 @@ func newEdgeServer(ec edgeConf, hash string) (*edgeServer, error) {
 				if errors.Is(err, context.Canceled) {
 					return // the client went away
 				}
+				now := time.Now().Unix()
+				txt := eventClean(ddnsErrText(err), 160)
+				rt.errMu.Lock()
+				rt.lastE, rt.lastAt = txt, now
+				rt.errMu.Unlock()
 				rt.errs.Add(1)
-				if now := time.Now().Unix(); now-rt.logged.Load() >= 60 {
+				if now-rt.logged.Load() >= 60 {
 					rt.logged.Store(now)
-					logf("edge: %s: upstream %s: %s", rt.Name, rt.To, ddnsErrText(err))
+					logf("edge: %s: upstream %s: %s", rt.Name, rt.To, txt)
 				}
 				http.Error(w, "upstream unavailable", http.StatusBadGateway)
 			},
@@ -377,7 +385,10 @@ func (s *edgeServer) runStatus() edgeRun {
 	st := edgeRun{PID: os.Getpid(), Started: s.started.Unix(), Updated: time.Now().Unix(), Conf: s.hash,
 		Port: s.conf.Port, WANPort: s.conf.WANPort, Routes: map[string]edgeRouteStat{}}
 	for _, rt := range s.order {
-		st.Routes[rt.Name] = edgeRouteStat{Requests: rt.reqs.Load(), Errors: rt.errs.Load(), Denied: rt.denied.Load()}
+		rt.errMu.Lock()
+		le, lat := rt.lastE, rt.lastAt
+		rt.errMu.Unlock()
+		st.Routes[rt.Name] = edgeRouteStat{Requests: rt.reqs.Load(), Errors: rt.errs.Load(), Denied: rt.denied.Load(), LastError: le, LastErrorAt: lat}
 	}
 	return st
 }

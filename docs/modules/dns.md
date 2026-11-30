@@ -365,8 +365,8 @@ No handler builds a shell command; `rc-service dnsmasq restart` is the only exec
 主 dnsmasq（开了代理时还有 `mr-proxy-dns`）使用运行时的 `/run/mini-router/resolv-lan.conf`：helper 健康时只有
 `nameserver 127.0.0.2`，否则是运营商 DNS。这个文件不是生成文件。**只有 `mr-mon` 做周期性探测**：功能开启时
 `mr-mon` 带 `--dns-unblock` 启动（`conf.d/mr-mon` 里的 `MON_DNS_UNBLOCK=1`，没开这个功能的路由器不会有这一项，
-`mon-collect` 也没有额外的循环或进程），每约 5 秒执行一次 `mr dns unblock-health`；连续两次失败切到运营商，连续
-两次成功切回 helper，文件只在内容变化时原子替换，约 10 秒内完成切换，不重启 dnsmasq。WAN hook 不做周期探测，只在
+`mon-collect` 也没有额外的循环或进程），每约 5 秒执行一次 `mr dns unblock-health`（单次超时 2 秒）；连续三次失败切到运营商，连续
+两次成功切回 helper，文件只在内容变化时原子替换，约 10–20 秒内完成切换，不重启 dnsmasq。WAN hook 不做周期探测，只在
 WAN 地址或 DNS 变化时按当时的一次探测结果重写这个文件。因此 helper 崩溃、挂起、重启或 `mr apply` 都会自动恢复；
 启动时文件尚不存在也不会阻止 dnsmasq 启动。没有 WAN DNS 时使用 `dns.fallback`，再没有就保持上一份。
 

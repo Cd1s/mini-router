@@ -643,9 +643,11 @@ func pidAlive(pid int) bool {
 // ---- status of the serving process (written by `mr edge serve`) ----
 
 type edgeRouteStat struct {
-	Requests int64 `json:"requests"`
-	Errors   int64 `json:"errors"` // upstream unreachable / failed (502)
-	Denied   int64 `json:"denied"` // allow list, Host ≠ SNI
+	Requests    int64  `json:"requests"`
+	Errors      int64  `json:"errors"`                  // upstream unreachable / failed (502)
+	Denied      int64  `json:"denied"`                  // allow list, Host ≠ SNI
+	LastError   string `json:"last_error,omitempty"`    // most recent upstream error (sanitized)
+	LastErrorAt int64  `json:"last_error_at,omitempty"` // unix time of the most recent upstream error
 }
 
 type edgeRun struct {

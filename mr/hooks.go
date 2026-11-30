@@ -537,7 +537,9 @@ func wanUp(c *Config, w *WAN, ifname, local, gw string) {
 	// multi-WAN: inbound on a non-default WAN must pass reverse-path checks (loose on WAN, strict stays on LAN)
 	os.WriteFile("/proc/sys/net/ipv4/conf/"+ifname+"/rp_filter", []byte("2"), 0644)
 	if w.IPv6 {
-		os.WriteFile("/proc/sys/net/ipv6/conf/"+ifname+"/accept_ra", []byte("2"), 0644)
+		// mr-dhcpcd runs ipv6rs in userspace and installs the RA default route; keeping kernel
+		// accept_ra=0 prevents duplicate kernel ndisc_router_discovery collisions at metric 1024.
+		os.WriteFile("/proc/sys/net/ipv6/conf/"+ifname+"/accept_ra", []byte("0"), 0644)
 	}
 }
 

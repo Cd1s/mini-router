@@ -326,7 +326,7 @@ func dnsUnblockPortHealthy(c *Config) bool {
 		return false
 	}
 	addr := net.JoinHostPort(dnsUnblockListen, strconv.Itoa(dnsUnblockPort))
-	rc, _, err := dnsQuery(addr, "example.com", dnsTypeA, dnsClassIN, time.Second)
+	rc, _, err := dnsQuery(addr, "example.com", dnsTypeA, dnsClassIN, 2*time.Second)
 	return err == nil && rc == 0
 }
 
@@ -363,7 +363,7 @@ func dnsUnblockRefresh(c *Config, servers []string) {
 		_, _ = dnsUnblockRun("rc-service", "mr-dns-unblock", "start")
 	}
 	// Point dnsmasq at the helper immediately after its supervised restart. The monitor remains
-	// authoritative afterwards and moves to direct DNS after two failed probes if startup failed;
+	// authoritative afterwards and moves to direct DNS after three failed probes if startup failed;
 	// starting with the helper avoids caching an ISP block-page answer during the normal race.
 	dnsUnblockWriteUpstream(c, dnsUnblockDirectServers(c), true)
 }
@@ -522,7 +522,7 @@ func dnsUnblockHealth(c *Config) {
 		// The file is what dnsmasq uses, so it is where the state machine starts: after a boot there is no
 		// state yet but the init script has seeded the helper, and after a helper restart the state may still
 		// say direct. Starting from "direct" would rewrite a good file to the ISP resolvers for one interval.
-		// The probe counters start over; two results in a row still decide a switch. A helper found in the
+		// The probe counters start over; three failed probes switch to direct and two good ones switch back. A helper found in the
 		// file may follow a period of direct forwarding that this monitor did not see, so drop the cache.
 		if oldMode == "helper" {
 			dnsUnblockFlushCaches()
@@ -538,11 +538,11 @@ func dnsUnblockHealth(c *Config) {
 	} else {
 		st.Bad++
 		st.Good = 0
-		if st.Bad >= 2 {
+		if st.Bad >= 3 {
 			st.Mode = "direct"
 		}
 	}
-	if oldMode != st.Mode || (os.IsNotExist(runtimeErr) && st.Mode == "direct" && st.Bad >= 2) {
+	if oldMode != st.Mode || (os.IsNotExist(runtimeErr) && st.Mode == "direct" && st.Bad >= 3) {
 		servers := dnsUnblockDirectServers(c)
 		dnsUnblockWriteUpstream(c, servers, st.Mode == "helper")
 		st.Since = time.Now().Unix()

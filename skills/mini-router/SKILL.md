@@ -146,7 +146,8 @@ Secrets: add `name: value` to `/etc/mini-router/secrets.yaml` without echoing th
   `mr wifi status` (`iw dev` shows channel, width, txpower); clients: `mr wifi stations`; kick: `mr wifi kick MAC`.
 - **WiFi tuning** (all off by default; no daemon — crond runs `mr wifi tick` each minute while steering or self-heal is on;
   none of it touches country / channel / width / power): per SSID `multicast_to_unicast: true` (AirPlay / mDNS / IPTV as
-  unicast per client); `wifi.steering: {enabled: true, min_signal_2g: -60, exclude: [MAC…]}` asks 802.11v clients on 2.4 GHz
+  unicast per client — keep **off** on any SSID serving a MAC-translating wireless repeater / ProxySTA bridge, where
+  rewriting broadcast DHCPOFFER to unicast breaks DHCP for wired clients behind the repeater); `wifi.steering: {enabled: true, min_signal_2g: -60, exclude: [MAC…]}` asks 802.11v clients on 2.4 GHz
   with a good signal to move to 5 GHz — never forced; needs an SSID with the **same name, encryption, key_secret and network
   on both bands** (validation says so otherwise; renaming SSIDs is the owner's call); `wifi.self_heal: true`: a radio whose
   acknowledged TX stops for 10 min with clients on gets mt76's firmware recovery (SER, both bands, seconds), then a

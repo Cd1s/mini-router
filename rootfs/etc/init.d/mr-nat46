@@ -5,6 +5,7 @@ description="NAT64 for IPv4-literal proxy destinations"
 supervisor=supervise-daemon
 command=/usr/sbin/mr
 command_args="proxy nat46 serve"
+supervise_daemon_args="--env GOGC=50 --env GOMEMLIMIT=24MiB"
 respawn_delay=2
 respawn_max=0
 output_logger="logger -t mr-nat46 -p daemon.info"

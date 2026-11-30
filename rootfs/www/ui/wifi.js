@@ -159,7 +159,7 @@ function ssidCard(r, s, i, live, redraw){
       ] : []),
       ...field("隐藏 SSID", inBool(s,"hidden")),
       ...field("客户端隔离", inBool(s,"isolate"), "终端之间互不可见（也看不到其他开启隔离的 SSID 的终端），仍可上网"),
-      ...field("组播转单播", inBool(s,"multicast_to_unicast"), "mDNS / AirPlay / 投屏 / IPTV 等组播逐个终端单播发送：用终端自己的速率、有确认重传，更稳更快；终端很多且组播流量大时多占空口"),
+      ...field("组播转单播", inBool(s,"multicast_to_unicast"), "mDNS / AirPlay / 投屏 / IPTV 等组播逐个终端单播发送：用终端自己的速率、有确认重传，更稳更快；终端很多且组播流量大时多占空口；有无线中继器 / 桥接客户端时请关闭（广播转单播会导致中继后方设备拿不到 DHCP）"),
       ...field("最大终端数", inNum(s,"max_clients",{min:0,max:2007,placeholder:"0"}), "0 = 不限制"),
       ...field("MAC 过滤", inSel(s,"macfilter", [["","关闭"],["allow","白名单：只允许列表内设备"],["deny","黑名单：拒绝列表内设备"]], ()=>drawBody())),
       ...(s.macfilter ? field("MAC 列表", inMacs(s,"maclist"), "每行一个；手机要关掉“私有/随机 MAC 地址”才能匹配") : [])));

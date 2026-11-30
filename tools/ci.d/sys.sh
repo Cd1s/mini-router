@@ -184,7 +184,7 @@ v=$(. "$L/etc/conf.d/mr-panel"; echo "$PANEL_ADDR")
 grep -q 'after mr-firewall' "$ROOT/rootfs/etc/init.d/mr-panel" || fail "mr-panel does not start after mr-firewall"
 # shellcheck disable=SC1091
 v=$(. "$L/etc/conf.d/crond"; echo "$CRON_OPTS|$TZ")
-[ "$v" = "-c /etc/crontabs|CET-1CEST,M3.5.0,M10.5.0/3" ] || fail "crond conf: $v"
+[ "$v" = "-c /etc/crontabs -l 9|CET-1CEST,M3.5.0,M10.5.0/3" ] || fail "crond conf: $v"
 ok "conf.d files"
 
 # 6. backup (reads the live paths; /etc/mini-router is the CI tmpfs)

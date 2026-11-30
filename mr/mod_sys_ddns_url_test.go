@@ -496,6 +496,40 @@ func TestDDNSSourceMAC(t *testing.T) {
 	if ip, _ := src.local(DDNSRecord{IPv4: "203.0.113.5", IPv6: "2001:db8::5"}, "AAAA", nil); ip != "2001:db8::5" {
 		t.Errorf("fixed: %q", ip)
 	}
+
+	// An idle stable address that aged out of the neighbour table while a temporary privacy address
+	// is active: online sync re-probes prev.Published before flipping; offline status never probes.
+	oldProbe := ddnsProbe6
+	t.Cleanup(func() { ddnsProbe6 = oldProbe })
+	c.Policy = nil
+	addrs["br-lan"] = []net.IP{net.ParseIP("2001:db8:1:2::1")}
+	nb = []monNeigh{n("2001:db8:1:2:9999::1", mac)}
+	probed := []string{}
+	ddnsProbe6 = func(ip net.IP, m string) bool {
+		probed = append(probed, ip.String()+"/"+m)
+		return ip.String() == "2001:db8:1:2:2222::5" && m == mac
+	}
+	if ip, _ := (&ddnsSrc{c: c, online: false}).local(rec, "AAAA", &ddnsState{Published: "2001:db8:1:2:2222::5"}); ip != "2001:db8:1:2:9999::1" || len(probed) != 0 {
+		t.Errorf("offline status probed or wrong ip: ip=%q probed=%v", ip, probed)
+	}
+	if ip, _ := (&ddnsSrc{c: c, online: true}).local(rec, "AAAA", &ddnsState{Published: "2001:db8:1:2:2222::5"}); ip != "2001:db8:1:2:2222::5" || len(probed) != 1 {
+		t.Errorf("online sync should keep live probed address: ip=%q probed=%v", ip, probed)
+	}
+	// even when the neighbour table is completely empty, a live re-probed address stays published
+	nb = nil
+	if ip, _ := (&ddnsSrc{c: c, online: true}).local(rec, "AAAA", &ddnsState{Published: "2001:db8:1:2:2222::5"}); ip != "2001:db8:1:2:2222::5" {
+		t.Errorf("empty neigh + live probe: ip=%q", ip)
+	}
+	// an expired address that fails the probe switches to the live candidate
+	nb = []monNeigh{n("2001:db8:1:2:9999::1", mac)}
+	if ip, _ := (&ddnsSrc{c: c, online: true}).local(rec, "AAAA", &ddnsState{Published: "2001:db8:1:2:dead::1"}); ip != "2001:db8:1:2:9999::1" {
+		t.Errorf("expired address should switch: ip=%q", ip)
+	}
+	// an address from an old prefix is never probed
+	probed = nil
+	if ip, _ := (&ddnsSrc{c: c, online: true}).local(rec, "AAAA", &ddnsState{Published: "2001:db8:9:9::5"}); ip != "2001:db8:1:2:9999::1" || len(probed) != 0 {
+		t.Errorf("old prefix should not be probed: ip=%q probed=%v", ip, probed)
+	}
 }
 
 // WAN events for the new sources; the ddns events: a change (info), a record that keeps failing

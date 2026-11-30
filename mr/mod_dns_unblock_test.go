@@ -166,6 +166,10 @@ func TestDNSUnblockHealthSwitchesAfterTwoProbes(t *testing.T) {
 		t.Fatalf("one failed probe switched away: %q", got)
 	}
 	dnsUnblockHealth(c)
+	if got := readFile(dnsUnblockRuntimeResolv); got != "nameserver 127.0.0.2\n" {
+		t.Fatalf("two failed probes switched away: %q", got)
+	}
+	dnsUnblockHealth(c)
 	if got := readFile(dnsUnblockRuntimeResolv); got != "nameserver 192.0.2.53\nnameserver 192.0.2.54\n" {
 		t.Fatalf("direct upstream = %q", got)
 	}
@@ -274,7 +278,7 @@ func TestDNSUnblockHealthHelperFileWithoutStateStaysHelper(t *testing.T) {
 }
 
 // R3-1, the other sequence: the state says direct (helper was down), then the init script restarts the
-// helper and seeds the helper form again. The file is the truth; two failed probes still switch away.
+// helper and seeds the helper form again. The file is the truth; three failed probes still switch away.
 func TestDNSUnblockHealthHelperRestartedWhileStateSaysDirect(t *testing.T) {
 	l := newUnblockHealthLab(t)
 	if err := os.WriteFile(l.state, []byte(`{"mode":"direct","since":1,"good":0,"bad":7}`+"\n"), 0644); err != nil {
@@ -283,12 +287,14 @@ func TestDNSUnblockHealthHelperRestartedWhileStateSaysDirect(t *testing.T) {
 	l.seed(t, unblockHelperResolv)
 	dnsUnblockHealth(l.c)
 	l.untouched(t, unblockHelperResolv, "first probe after the helper was restarted")
-	l.good = false // still starting: one failure is not enough
+	l.good = false // still starting: one or two failures are not enough
 	dnsUnblockHealth(l.c)
 	l.untouched(t, unblockHelperResolv, "one failed probe")
 	dnsUnblockHealth(l.c)
+	l.untouched(t, unblockHelperResolv, "two failed probes")
+	dnsUnblockHealth(l.c)
 	if got := readFile(l.resolv); got != "nameserver 192.0.2.53\nnameserver 192.0.2.54\n" {
-		t.Fatalf("two failed probes: resolv = %q", got)
+		t.Fatalf("three failed probes: resolv = %q", got)
 	}
 }
 
@@ -308,7 +314,11 @@ func TestDNSUnblockHealthSignalsDnsmasqOnlyWhenSwitchingToHelper(t *testing.T) {
 	l.cmds = nil
 	l.good = false
 	dnsUnblockHealth(l.c)
-	dnsUnblockHealth(l.c) // bad #2: direct
+	dnsUnblockHealth(l.c) // bad #2: still helper
+	if got := readFile(l.resolv); got != unblockHelperResolv {
+		t.Fatalf("after two failures: resolv = %q, want helper", got)
+	}
+	dnsUnblockHealth(l.c) // bad #3: direct
 	if got := readFile(l.resolv); got != "nameserver 192.0.2.53\nnameserver 192.0.2.54\n" {
 		t.Fatalf("direct upstream = %q", got)
 	}

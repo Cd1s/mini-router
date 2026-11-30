@@ -280,9 +280,16 @@ function edgeCard(c, st, svc){
   const stBox = h("div");
   const draw = s=>{
     if (!s || !s.enabled){ stBox.replaceChildren(h("div",{class:"mut",style:"padding:10px 16px"}, "（保存并应用后显示状态）")); return; }
+    const errCell = r=>{
+      if (!s.serving) return dash("");
+      const n = String(r.errors||0);
+      if (!r.last_error) return n;
+      const tip = (r.last_error_at ? ago(r.last_error_at)+" · " : "") + r.last_error;
+      return h("span",{title:tip}, h("span",{class:"err"}, n), h("div",{class:"mut",style:"font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, tip));
+    };
     stBox.replaceChildren(...[
       roTable(["站点","域名","转发到","允许","外网可达","请求","502"], (s.routes||[]).map(r=>[r.name, mono(r.host), mono(r.to), allowText(r.allow),
-        r.wan ? h("span",{class:"tag warn"},"是") : h("span",{class:"mut"},"否"), s.serving ? String(r.requests||0) : dash(""), s.serving ? String(r.errors||0) : dash("")])),
+        r.wan ? h("span",{class:"tag warn"},"是") : h("span",{class:"mut"},"否"), s.serving ? String(r.requests||0) : dash(""), errCell(r)])),
       roTable(["证书","包含域名","状态","到期","上次签发"], (s.certs||[]).map(x=>[mono(x.name), mono((x.domains||[]).join(" ")), certState(x),
         x.not_after ? new Date(x.not_after*1000).toLocaleDateString() : dash(""), ago(x.last_ok)])),
       s.renewing ? h("div",{class:"sys-note",style:"padding:0 16px 10px"}, "正在申请证书（通常 1–2 分钟）…") : null].filter(Boolean));

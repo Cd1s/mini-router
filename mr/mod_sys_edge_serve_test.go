@@ -169,6 +169,9 @@ func TestEdgeServeProxy(t *testing.T) {
 	if st.Routes["nas"].Requests != 2 || st.Routes["down"].Errors != 1 || st.Routes["nas"].Denied != 1 || st.Conf != "test" {
 		t.Errorf("status: %+v", st)
 	}
+	if st.Routes["down"].LastError == "" || st.Routes["down"].LastErrorAt == 0 || st.Routes["nas"].LastError != "" {
+		t.Errorf("last error: down=%+v nas=%+v", st.Routes["down"], st.Routes["nas"])
+	}
 }
 
 // Allow lists: lan = the main listener only; CIDRs on both; the WAN listener refuses lan-only routes
