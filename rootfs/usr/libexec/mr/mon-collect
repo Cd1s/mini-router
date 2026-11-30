@@ -53,7 +53,7 @@ if [ -n "$UNBLOCK" ]; then
 	UB_CONF=${MON_UNBLOCK_CONF:-/etc/mini-router/gen/dns-unblock.json}
 	UB_EVERY=${MON_UNBLOCK_EVERY:-5}
 	(
-		# the probe has a one-second deadline; two results in a row switch /run/mini-router/resolv-lan.conf
+		# the probe has a two-second deadline; three failed probes switch to direct, two good probes switch back
 		trap 'kill $CHILD 2> /dev/null; exit 0' INT TERM
 		while kill -0 "$MAIN" 2> /dev/null; do # a SIGKILLed parent cannot run its trap
 			if [ -s "$UB_CONF" ]; then

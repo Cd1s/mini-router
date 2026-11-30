@@ -1084,6 +1084,12 @@ func edgeStatus(c *Config) map[string]any {
 		if serving {
 			s := run.Routes[r.Name]
 			x["requests"], x["errors"], x["denied"] = s.Requests, s.Errors, s.Denied
+			if s.LastError != "" {
+				x["last_error"] = s.LastError
+			}
+			if s.LastErrorAt > 0 {
+				x["last_error_at"] = s.LastErrorAt
+			}
 		}
 		routes = append(routes, x)
 	}

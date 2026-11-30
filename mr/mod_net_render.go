@@ -514,7 +514,7 @@ func wanMACRestoreSh(c *Config, b *strings.Builder) {
 }
 
 // wanIPv6OffSh: a WAN link device that no IPv6-enabled DHCP / static WAN uses as its interface takes no
-// router advertisements and keeps no global IPv6 state. The WAN-up hook sets accept_ra=2 while ipv6 is on,
+// router advertisements and keeps no global IPv6 state. mr-dhcpcd manages RAs in userspace (ipv6rs) while ipv6 is on,
 // and dhcpcd (persistent) leaves its SLAAC address behind when it stops managing the device, so turning
 // ipv6 off, or switching the device to PPPoE, used to leave an address and an RA default route on it.
 func wanIPv6OffSh(c *Config, b *strings.Builder) {

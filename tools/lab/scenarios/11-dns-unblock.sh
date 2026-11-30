@@ -49,7 +49,7 @@ check "DHCP is available after reboot" retry 15 lab lan "$ID" check
 check "unblock works after reboot" lab lan "$ID" exec 'getent hosts blocked.test | grep -q "1.1.1.53"'
 
 check "suspend helper" lab console "$ID" 'p=$(pgrep -f "sing-box run.*mr-dns-unblock/config.json" | head -n 1); test -n "$p"; kill -STOP "$p"'
-check "helper suspend falls back to ISP within 15 seconds" lab lan "$ID" exec 'for i in $(seq 1 15); do getent hosts after-stop.test 2>/dev/null | grep -q after-stop.test && exit 0; sleep 1; done; exit 1'
+check "helper suspend falls back to ISP within 25 seconds" lab lan "$ID" exec 'for i in $(seq 1 25); do getent hosts after-stop.test 2>/dev/null | grep -q after-stop.test && exit 0; sleep 1; done; exit 1'
 # while dnsmasq forwards to the ISP it caches the block page (TTL 300); the second answer comes from the cache
 check "direct ISP answer for blocked.test is the block page" lab lan "$ID" exec 'getent hosts blocked.test | grep -q "125.26.170.3" && getent hosts blocked.test | grep -q "125.26.170.3"'
 check "resume helper" lab console "$ID" 'p=$(pgrep -f "sing-box run.*mr-dns-unblock/config.json" | head -n 1); test -n "$p"; kill -CONT "$p"'
@@ -85,7 +85,7 @@ PATCH_MANUAL="[{\"op\":\"set\",\"path\":\"dns.upstream\",\"value\":\"manual\"},{
 retry 30 lab change "$ID" "$PATCH_MANUAL"
 check "manual mode uses helper" retry 20 lab lan "$ID" exec 'getent hosts blocked.test | grep -q "1.1.1.53"'
 check "manual mode falls back after helper stop" lab console "$ID" 'rc-service mr-dns-unblock stop'
-check "manual mode direct fallback resolves" lab lan "$ID" exec 'for i in $(seq 1 15); do getent hosts after-stop.test 2>/dev/null | grep -q after-stop.test && exit 0; sleep 1; done; exit 1'
+check "manual mode direct fallback resolves" lab lan "$ID" exec 'for i in $(seq 1 25); do getent hosts after-stop.test 2>/dev/null | grep -q after-stop.test && exit 0; sleep 1; done; exit 1'
 
 # mr-mon runs a second loop while dns.unblock is on; a TERM (stop / restart) must end it and its children at once
 check "mr-mon stop leaves no process of the probe loop behind" lab console "$ID" 'all=""; walk() { for c in $(pgrep -P $1); do all="$all $c"; walk $c; done; }; top=$(pgrep -f "^/bin/sh /usr/libexec/mr/mon-collec[t] --dns-unblock"); test -n "$top"; for t in $top; do all="$all $t"; walk $t; done; rc-service mr-mon stop >/dev/null 2>&1; sleep 1; for p in $all; do if kill -0 $p 2>/dev/null; then ps -o pid,ppid,args -p $p; rc-service mr-mon start >/dev/null 2>&1; exit 1; fi; done; rc-service mr-mon start >/dev/null 2>&1'

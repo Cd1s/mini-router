@@ -154,6 +154,11 @@ IPv6 组播（含 802.1Q 里的）复制成给每个终端的单播（目标 MAC
 依赖 IGMP/MLD 侦听的另一套机制，这里不用；`multicast.snooping`（net 模块）不受影响。组播本来就不走 PPE/WED 硬件加速。
 hostapd 文档提示：接收方看到的是“单播帧里的组播 IP 包”，极少数协议栈对此有假设（例如对这种包不回 ICMP 不可达）。
 
+**注意（无线中继器 / ProxySTA 桥接）**：若该 SSID 下连了 MAC 转换模式的无线中继器 / 网桥（如 RAX40），**不要开启
+`multicast_to_unicast`**。`mac80211` 会把发往该 SSID 的广播帧（包括 `DHCPOFFER` / `DHCPACK` 和广播 ARP）改写为发给中继器
+STA MAC 的单播帧，导致中继器无法把广播 DHCP 回复泛洪给后端有线设备，甚至连中继器自身也拿不到 DHCP（后端设备退化为
+`169.254.x.x`）。这类 SSID 保持默认关闭即可。
+
 ### 802.11v 频段引导（`steering`）
 
 没有 usteer / DAWN（它们依赖 OpenWrt 给 hostapd 打的 ubus 补丁，Alpine 的 hostapd 没有），也没有常驻进程：开启后
